@@ -1,9 +1,9 @@
-from components.neuralnetwork import NeuralNetwork
+from components.neuralnetwork import NumberGuessingNeuralNetwork
 
 
 def main() -> None:
     # ? Test Data
-    example_data = [
+    example_data: list[list[float]] = [
         [1, 0, 0, 0, 0],
         [0, 1, 0, 0, 0],
         [1, 0, 1, 0, 0],
@@ -11,14 +11,15 @@ def main() -> None:
         [1, 0, 0, 0, 1],
     ]
     
-    _ = NeuralNetwork(2, 4, 5)
+    nn = NumberGuessingNeuralNetwork(2, 4, 25)
 
     # ? Compress 2 Dimensional Vector to 1 Dimensional (for easier processing)
-    compressed_data: list[int] = []
+    compressed_data: list[float] = []
 
     for one_dimension in example_data:  # ? Get each dimension in 2 dimensional data
         compressed_data.extend(one_dimension.copy())
 
+    nn.feed_forward(compressed_data)
 
 if __name__ == "__main__":
     main()

@@ -10,10 +10,12 @@ class Neuron:
         previous_weights: list[int],
         forward_weights: list[int],
         layer_index: int,
+        start_activation: float = 0,
         start_bias: float | None = None,
     ):
         """This class is used to represent each neuron (node) inside neural network"""
         self.id = Neuron.tracked_num_of_neurons
+        self.activation = start_activation
         self.bias = start_bias if start_bias else random() - 0.5
         self.previous_weights = previous_weights
         self.forward_weights = forward_weights
