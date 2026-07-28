@@ -19,7 +19,8 @@ def main() -> None:
     for one_dimension in example_data:  # ? Get each dimension in 2 dimensional data
         compressed_data.extend(one_dimension.copy())
 
-    nn.feed_forward(compressed_data)
+    result = nn.feed_forward(compressed_data)
+    print(result)
 
 if __name__ == "__main__":
     main()

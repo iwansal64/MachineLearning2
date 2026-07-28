@@ -1,7 +1,15 @@
+from typing import TypedDict
+
 from components.activationfunctions import ActivationFunctions
 from components.neuron import Neuron
 from components.weight import Weight
 
+from math import e
+
+class FeedForwardResult(TypedDict):
+    percentage_output: list[float]
+    prediction: int
+    
 
 class NumberGuessingNeuralNetwork:
     '''This class is used to manage Neural Network of an AI model.'''
@@ -68,7 +76,8 @@ class NumberGuessingNeuralNetwork:
                 self.weights[-1][weight.id] = weight
                 new_neuron_for_output_layer.previous_weights.append(weight.id)
 
-    def feed_forward(self, input_data: list[float]):
+
+    def feed_forward(self, input_data: list[float]) -> FeedForwardResult:
         '''
         Feed Forward is a process inside Neural Network model to predict the output based on some type of inputs.
         This includes predicting text depends on the previous text, predict image in a given prompt, predict number in a given image.
@@ -104,6 +113,7 @@ class NumberGuessingNeuralNetwork:
         # ? Check if the input data valid
         if len(input_data) != self.num_of_input_neurons:
             raise ValueError(f"Input data is invalid. It has a length of {len(input_data)} which differents from {self.num_of_input_neurons}")
+
         
         # ? Put each input value to input nodes
         for index_of_input_neuron, input_neuron in enumerate(self.neurons[0].values()):
@@ -125,5 +135,23 @@ class NumberGuessingNeuralNetwork:
 
                 # ? After adding all of the activation values from previous layer, add bias to the weighted sum
                 preactivation_value = weighted_sum + current_neuron_in_current_layer.bias
-                # ? Lastly, use activation function to activate the preactivation_value
-                current_neuron_in_current_layer.activation = ActivationFunctions.ReLU(preactivation_value)
+                # ? Lastly, use activation function to activate the preactivation_value for all hidden layer
+                current_neuron_in_current_layer.activation = ActivationFunctions.ReLU(preactivation_value) if current_neuron_in_current_layer.layer_index < len(self.neurons) - 1 else preactivation_value
+        
+        percentage_output: list[float] = []
+        prediction: int = 0
+        sum_of_exponential: float = 0
+        highest_output: int = 0
+        for output_neuron in self.neurons[-1].values():
+            sum_of_exponential += e**(output_neuron.activation)
+        for index, output_neuron in enumerate(self.neurons[-1].values()):
+            current_output_neuron_raw_value = e**(output_neuron.activation)/sum_of_exponential
+            percentage_output.append(round(current_output_neuron_raw_value*100, 2))
+            if current_output_neuron_raw_value > highest_output:
+                highest_output = current_output_neuron_raw_value
+                prediction = index
+            
+        return {
+            "percentage_output": percentage_output,
+            "prediction": prediction
+        }
