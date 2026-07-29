@@ -1,10 +1,10 @@
+from math import e
 from typing import TypedDict
 
 from components.activationfunctions import ActivationFunctions
 from components.neuron import Neuron
 from components.weight import Weight
 
-from math import e
 
 class FeedForwardResult(TypedDict):
     percentage_output: list[float]
@@ -82,22 +82,68 @@ class NumberGuessingNeuralNetwork:
         Feed Forward is a process inside Neural Network model to predict the output based on some type of inputs.
         This includes predicting text depends on the previous text, predict image in a given prompt, predict number in a given image.
         
-        The theory is quite simple once you understand that. It's basically a bunch of nodes (or so we can call it neuron) communicate to each other.
-        Moreover, between those nodes, there are strings that connects one to another in which each of those strings has some number that represent
-        how strong the connection between nodes. That is something we call 'weight'.
+        Feed forward, is used to reapeatedly pass informations between neurons in a layer to the next layer without 
+        any cycle loop. This process usually used to make a prediction of some categories from given input.
+
+        There are 5 types of layers we will use here (may change in the future);
+        1. Input Layer: Neurons in this layer doesn't have activation function and the values simply come from image pixels
+        2. Convolutional 2D Layer: This process extract features in the image using filter that has lower size from the image to create another image.
+        3. Max Pooling Layer: In this layer, filtered images from Convolutional 2D layer gets shrinked into smaller size version of the image.
+        4. Dense Layer: This process is used to predict the final output by looking at the extracted features from previous layer.
+        5. Output Layer: This is the last layer which tells the output of feed forwarding process.
+
+        Convolutional 2D Layer:
+        In this layer, there's 2 dimensional filter which takes width and height. 2x2 filter takes 4 pixels. With this filter, it iterates to each pixels.
+        Each pixel in the image gets new value. The new value is highly depends on the filter weights (the value of each pixel in the filter) and 
+        surrounding pixels (2x2 filter will makes each pixel in the image depends on other 3 pixels surrounding it). Doing this to all pixels in 
+        the image and we can get a new image with smaller size. Each filters used for different kind of extraction. Some filters used to detects edges, 
+        some used to detects horizontal line, and more. We're not the one to configure the filter and what're they used to. The model will learn by itself
+        through a process called back-propagation which will be explained in a different function.
+
+        Mathematically,
+
+        in 1 filter:
+        z()i,j = [m=0->(kw-1)]Σ( [n=0->(kh-1)]Σ( W()n,m * x()n+i,m+j )) + b
+        a()i,j = ReLU(z()i,j)
+
+        in all filters:
+        z()i,j,k = [m=0->(kw-1)]Σ( [n=0->(kh-1)]Σ( W()n,m,k * x()n+i,m+j )) + b()k
+        a()i,j,k = ReLU(z()i,j,k)
+
+        in all filters with rgb channels:
+        z()i,j,k = [c=0->(cin)]Σ( [m=0->(kw-1)]Σ( [n=0->(kh-1)]Σ( W()n,m,k,c * x()n+i,m+j ))) + b()k
+        a()i,j,k = ReLU(z()i,j,k)
+
+        with:
+        z()i,j      = The raw value for pixel at position (i,j) (higher i means the more close to bottom. higher j means the more close to the right edge)
+        z()i,j,k    = The raw value for pixel at position (i,j) for filter k
+        a()i,j      = The real 0-1 value for pixel output in coordinate (i,j)
+        kw          = The size of filter in width (horizontally)
+        kh          = The size of filter in height (vertically)
+        W()n,m      = Weight in the filter at position (n,m)
+        W()n,m,k    = Weight in filter k at position (n,m)
+        W()n,m,k,c  = Weight in filter k, channel c at position (n,m)
+        x()n+i,m+j  = Value of pixel in the input image at position (n+i,m+j)
+        b()         = Bias for single filter
+        b()k        = Biar for filter k
+        ReLU        = An activation function used for this convolutional 2D layer
         
-        So, there are neurons and weights. Feed forward, means that we have to go through each weights and nodes until it reaches output layer.
-        Output layer is just a group of last neurons that don't have any more neurons after it.
+
+        Dense Layer:
+        The theory is quite complicated. It's basically a bunch of nodes (or so we can call it neuron) communicate to each other.
+        Moreover, between those neurons, there are strings that connects one to another in which each of those strings has some number that represent
+        how strong the connection between neurons. That is something we call 'weight'.
         
         Mathematically,
 
-        z(l)j = (Σ( w(l-1)ij * a(l-1)i )) + b(l)j
+        z(l)j = ([i=0->N(l-1)]Σ( w(l-1)i,j * a(l-1)i )) + b(l)j
         a(l)j = f(l)(z(l)j)
         
         with:
         z(l)j       = Pre-activation neuron j in layer l
         a(l-1)i     = Activation neuron i in layer l-1 (previous activated neuron)
-        w(l-1)ij    = Weight from neuron i in layer l-1 to neuron j in layer l (weight that connects previous neuron to current neuron)
+        N(l-1)      = Number of neurons in layer l-1
+        w(l-1)i,j   = Weight from neuron i in layer l-1 to neuron j in layer l (weight that connects previous neuron to current neuron)
         b(l)j       = Bias for neuron j in layer l
         a(l)j       = Activation neuron j in layer l (current activation neuron)
         f(l)        = Activation function for neurons in layer l
