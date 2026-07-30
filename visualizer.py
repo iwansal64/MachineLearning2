@@ -22,7 +22,7 @@ def draw_circle(
     )
 
 
-model = NumberGuessingNeuralNetwork(2, 4, 5)
+model = NumberGuessingNeuralNetwork(2, 2, 4, 5)
 neurons = model.neurons
 weights = model.weights
 
@@ -45,7 +45,7 @@ for current_layer_index, layer_of_neurons in enumerate(neurons):
             for index_of_neuron_in_prev_layer, previous_weight_id in enumerate(
                 neuron.previous_weights
             ):
-                weight_value = weights[neuron.layer_index - 1][previous_weight_id].value
+                weight_value = weights[neuron.layer_id - 1][previous_weight_id].value
                 line_red_colorness = int(min(max(weight_value * 255, 25), 255))
                 line_blue_colorness = int(min(max(-weight_value * 255, 25), 255))
                 scene.addLine(

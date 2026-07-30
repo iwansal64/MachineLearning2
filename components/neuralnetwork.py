@@ -2,80 +2,111 @@ from math import e
 from typing import TypedDict
 
 from components.activationfunctions import ActivationFunctions
-from components.neuron import Neuron
-from components.weight import Weight
+from components.neuron import InterconnectableNeuron, SinglePointNeuron
+from components.weight import FilterWeight, InterconnectableWeight
+from components.layer import ConvLayer, DeepLayer, InputLayer, OutputLayer, MaxPoolLayer, LastMaxPoolLayer
 
 
 class FeedForwardResult(TypedDict):
     percentage_output: list[float]
     prediction: int
-    
+        
+        
 
 class NumberGuessingNeuralNetwork:
     '''This class is used to manage Neural Network of an AI model.'''
-    def __init__(self, num_of_hidden_layers: int, num_of_nodes_each_hidden_layer: int, num_of_input_nodes: int) -> None:
+    def __init__(self, num_of_convolution_layer: int, filter_configurations: list[tuple[int, int, int]], num_of_hidden_layers: int, num_of_nodes_each_hidden_layer: int, num_of_input_nodes: int) -> None:
+        # ? Verify parameters
+        if len(self.filter_configurations) != num_of_convolution_layer:
+            raise ValueError(f"Mismatched number of convolution layer and filter list. len(filter_configurations) = {len(self.filter_configurations)}. num_of_convolution_layer = {num_of_convolution_layer}")
+        
         # ? Model Parameters
-        self.num_of_hidden_layers = num_of_hidden_layers                        # ? This will used to differentiate different datesets (with more datasets needed more hidden layer to work with)
-        self.num_of_neurons_each_hidden_layer = num_of_nodes_each_hidden_layer    # ? This is used to recognize pattern, too small means can't see the pattern, too high means overfitting (which can't see the big picture of the shape (too strict))
-        self.num_of_input_neurons = num_of_input_nodes                            # ? This must exactly match the data that want to be tested
+        self.num_of_convolution_layer = num_of_convolution_layer                    # ? This layer will process features of an image
+        self.filter_configurations = filter_configurations                          # ? This will used to store the pattern of important features of an image
+        self.num_of_hidden_layers = num_of_hidden_layers                            # ? This will used to differentiate different datesets (with more datasets needed more hidden layer to work with)
+        self.num_of_neurons_each_hidden_layer = num_of_nodes_each_hidden_layer      # ? This is used to recognize pattern, too small means can't see the pattern, too high means overfitting (which can't see the big picture of the shape (too strict))
+        self.num_of_input_neurons = num_of_input_nodes                              # ? This must exactly match the data that want to be tested
 
         
         # ? Model state
-        self.neurons: list[dict[int, Neuron]] = []
-        self.weights: list[dict[int, Weight]] = []
+        self.layers: list[Layer] = []
+
 
         # ? Initiate model state
-        # - Add input neurons
-        self.neurons.append({})
+        # - Add input layer
+        self.layers.append(InputLayer())
+        
+        input_layer_neurons: list[SinglePointNeuron] = []
         for _ in range(num_of_input_nodes):
-            neuron = Neuron(previous_weights=[], forward_weights=[], layer_index=0)
-            self.neurons[0][neuron.id] = neuron
+            input_layer_neurons.append(SinglePointNeuron(layer_id=0))
+
+        input_layer = self.layers[-1]
+        if isinstance(input_layer, InputLayer):
+            input_layer.neurons = input_layer_neurons
+
+        # - Add convolutional layer
+        convolutional_layer_neurons: dict[int, list[SinglePointNeuron]] = {}
+        convolutional_layer_weights: dict[int, list[FilterWeight]] = {}
+        # ? Create convolution layer
+        for index in range(self.num_of_convolution_layer):
+            current_conv_layer = ConvLayer()
+            self.layers.append(current_conv_layer)
+            # ? Creating filters for each layer
+            for _ in range(self.filter_configurations[index][2]):
+                filter_id = FilterWeight.tracked_num_of_filter
+                FilterWeight.tracked_num_of_filter += 1
+                convolutional_layer_weights[filter_id] = []
+                convolutional_layer_neurons[filter_id] = []
+                # ? Iterate through the size of filter horizontally
+                for y in range(self.filter_configurations[index][0]):
+                    # ? Iterate through the size of filter vertically
+                    for x in range(self.filter_configurations[index][1]):
+                        convolutional_layer_weights[filter_id].append(FilterWeight(layer_id=current_conv_layer.id, filter_id=filter_id, position=(x, y)))
+                        convolutional_layer_neurons[filter_id].append(SinglePointNeuron(layer_id=current_conv_layer.id))
+
     
         # - Add neurons and weights in hidden layers
         for layer_index in range(1, num_of_hidden_layers + 1):
-            self.neurons.append({})
-            self.weights.append({})
-    
             # ? Create new neuron for current layer
             for _ in range(num_of_nodes_each_hidden_layer):
-                new_neuron_for_this_layer = Neuron(previous_weights=[], forward_weights=[], layer_index=layer_index)
-                self.neurons[layer_index][new_neuron_for_this_layer.id] = (
+                new_neuron_for_this_layer = InterconnectableNeuron(previous_weights=[], forward_weights=[], layer_id=layer_index)
+                neurons[layer_index][new_neuron_for_this_layer.id] = (
                     new_neuron_for_this_layer
                 )
     
                 # ? Establish weight that connects all of the previous neuron to the current new created neuron
-                for neuron_from_previous_layer in self.neurons[layer_index - 1].values():
-                    weight = Weight(
+                for neuron_from_previous_layer in neurons[layer_index - 1].values():
+                    weight = InterconnectableWeight(
                         neuron_from_previous_layer.id, new_neuron_for_this_layer.id
                     )
-                    self.weights[layer_index - 1][weight.id] = weight
-                    self.neurons[layer_index][
+                    weights[layer_index - 1][weight.id] = weight
+                    neurons[layer_index][
                         new_neuron_for_this_layer.id
                     ].previous_weights.append(weight.id)
     
             # ? Add connection for neuron from previous layer
-            for neuron_from_previous_layer in self.neurons[layer_index - 1].values():
+            for neuron_from_previous_layer in neurons[layer_index - 1].values():
                 neuron_from_previous_layer.forward_weights.extend(
-                    [weight.id for weight in self.weights[layer_index - 1].values()]
+                    [weight.id for weight in weights[layer_index - 1].values()]
                 )
     
         # - Add output neurons
-        self.neurons.append({})
-        self.weights.append({})
+        neurons.append({})
+        weights.append({})
         for _ in range(
             10
         ):  # ? Use '10' because there will be 10 different outputs (to classify number there're only 0-9)
-            new_neuron_for_output_layer = Neuron(previous_weights=[], forward_weights=[], layer_index=len(self.neurons)-1)
-            self.neurons[-1][new_neuron_for_output_layer.id] = new_neuron_for_output_layer
+            new_neuron_for_output_layer = InterconnectableNeuron(previous_weights=[], forward_weights=[], layer_id=len(neurons)-1)
+            neurons[-1][new_neuron_for_output_layer.id] = new_neuron_for_output_layer
     
             # ? Establish weight that connects all of the previous neuron to the current new created neuron
-            for neuron_from_previous_layer in self.neurons[-2].values():
-                weight = Weight(
+            for neuron_from_previous_layer in neurons[-2].values():
+                weight = InterconnectableWeight(
                     neuron_from_previous_layer.id, new_neuron_for_output_layer.id
                 )
-                self.weights[-1][weight.id] = weight
+                weights[-1][weight.id] = weight
                 new_neuron_for_output_layer.previous_weights.append(weight.id)
-
+                
 
     def feed_forward(self, input_data: list[float]) -> FeedForwardResult:
         '''
@@ -172,9 +203,9 @@ class NumberGuessingNeuralNetwork:
                 weighted_sum = 0
                 # ? Iterate each weight that connect current neuron in current layer to neurons in previous layer
                 for weight_id in current_neuron_in_current_layer.previous_weights:
-                    current_weight_to_current_neuron_in_current_layer = self.weights[current_neuron_in_current_layer.layer_index-1][weight_id]
+                    current_weight_to_current_neuron_in_current_layer = self.weights[current_neuron_in_current_layer.layer_id-1][weight_id]
                     # ? Get the neuron behind the weight
-                    previous_neuron_that_connects_to_current_weight_to_current_neuron_in_current_layer = self.neurons[current_neuron_in_current_layer.layer_index-1][current_weight_to_current_neuron_in_current_layer.previous_neuron]
+                    previous_neuron_that_connects_to_current_weight_to_current_neuron_in_current_layer = self.neurons[current_neuron_in_current_layer.layer_id-1][current_weight_to_current_neuron_in_current_layer.previous_neuron]
                     # ? Get the activation value of the neuron from previous layer that connects to current neuron through the associated weight
                     # ? and add them to the weighted sum
                     weighted_sum += current_weight_to_current_neuron_in_current_layer.value * previous_neuron_that_connects_to_current_weight_to_current_neuron_in_current_layer.activation
@@ -182,7 +213,7 @@ class NumberGuessingNeuralNetwork:
                 # ? After adding all of the activation values from previous layer, add bias to the weighted sum
                 preactivation_value = weighted_sum + current_neuron_in_current_layer.bias
                 # ? Lastly, use activation function to activate the preactivation_value for all hidden layer
-                current_neuron_in_current_layer.activation = ActivationFunctions.ReLU(preactivation_value) if current_neuron_in_current_layer.layer_index < len(self.neurons) - 1 else preactivation_value
+                current_neuron_in_current_layer.activation = ActivationFunctions.ReLU(preactivation_value) if current_neuron_in_current_layer.layer_id < len(self.neurons) - 1 else preactivation_value
         
         percentage_output: list[float] = []
         prediction: int = 0
